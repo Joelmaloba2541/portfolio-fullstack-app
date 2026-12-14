@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+﻿import React, { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import axiosInstance from "../axiosConfig"
 
@@ -32,7 +32,7 @@ export default function Register() {
         
         // Auto-redirect after showing welcome message
         setTimeout(() => {
-          window.location.href = '/blog'
+          window.location.href = '/login'
         }, 3000)
       } else {
         setError(response.data.message || "Registration failed.")
@@ -259,7 +259,7 @@ export default function Register() {
                 transition={{ duration: 0.5, delay: 0.2 }}
                 className="fs-1 mb-4"
               >
-                🎉
+                ðŸŽ‰
               </motion.div>
               <motion.h3
                 initial={{ opacity: 0, y: 20 }}
@@ -285,7 +285,7 @@ export default function Register() {
               >
                 <motion.button
                   className="btn btn-primary"
-                  onClick={() => window.location.href = '/blog'}
+                  onClick={() => window.location.href = '/login'}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                 >
@@ -315,3 +315,4 @@ export default function Register() {
     </div>
   )
 }
+

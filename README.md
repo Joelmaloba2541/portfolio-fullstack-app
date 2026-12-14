@@ -1,121 +1,153 @@
-# Portfolio PHP App
+# Portfolio Full-Stack App (Django + React)
 
-A full-stack portfolio application with blog functionality, built with React (Frontend) and PHP (Backend).
+A responsive portfolio web app with a **Django REST API** backend and a **React (Vite)** frontend. It includes projects, blog posts, comments, likes, contact messages, and an admin dashboard.
 
-## 🚀 Features
+This repo is configured for **Render Blueprint** deployment (`render.yaml`) and includes an automated **AI blog post generator** that runs **3 times per day**.
 
-- **Portfolio Showcase**: Display your projects with images, descriptions, and links
-- **Blog System**: Create, edit, and manage blog posts with rich content
-- **User Authentication**: Secure login/registration system
-- **Admin Dashboard**: Comprehensive admin panel with analytics
-- **Comments System**: Users can comment on blog posts
-- **Like/Unlike**: Interactive like functionality for blog posts
-- **Real-time Analytics**: Track views, engagement, and user activity
-- **Responsive Design**: Mobile-friendly UI with Bootstrap
+## What this app includes
 
-## 🛠️ Tech Stack
+- **Django + DRF backend** (`backend_python/`)
+  - Session-based auth endpoints (`/auth/*`)
+  - Blog posts, projects, comments, likes, contact messages
+  - Admin/bootstrap command that creates/ensures the default admin user
+- **React + Vite frontend** (`frontend/`)
+  - Responsive Bootstrap UI
+  - Portfolio pages, blog, auth pages, admin pages
+- **AI blog automation**
+  - Management command: `python manage.py generate_ai_post`
+  - Render Cron job scheduled 3x daily (UTC)
+  - Uses OpenAI if `OPENAI_API_KEY` is configured, otherwise a built-in fallback generator
 
-### Frontend
-- React 18
-- React Router v6
-- Axios
-- Bootstrap 5
-- Vite
+## Default admin account (created automatically)
 
-### Backend
-- PHP 7.4+
-- MySQL
-- RESTful API architecture
+On startup/setup the backend ensures this superuser exists:
 
-## 📦 Installation
+- **Username:** `admin`
+- **Password:** `admin`
 
-### Prerequisites
-- Node.js 16+ and npm
-- PHP 7.4+
-- MySQL 5.7+
-- Apache/Nginx web server
+> Change this password after deployment.
 
-### Frontend Setup
+## Project structure
+
+```text
+.
+├── backend_python/      # Django project (portfolio) + core app
+├── frontend/            # React (Vite) app
+├── render.yaml          # Render Blueprint (backend + frontend + db + cron)
+└── README.md
+```
+
+## Local development
+
+### 1) Backend (Django)
+
+```bash
+cd backend_python
+python -m venv .venv
+# Windows:
+# .venv\Scripts\activate
+# macOS/Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+python manage.py setup
+python manage.py runserver
+```
+
+Backend runs at `http://127.0.0.1:8000`.
+
+`python manage.py setup` will:
+- run migrations
+- create/ensure the `admin` / `admin` superuser
+- create a starter blog post if the database is empty
+
+### 2) Frontend (React)
 
 ```bash
 cd frontend
 npm install
+```
+
+Create `frontend/.env` for local development:
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Then start:
+
+```bash
 npm run dev
 ```
 
-### Backend Setup
+Frontend runs at `http://127.0.0.1:5173`.
 
-1. Create a MySQL database
-2. Configure database connection in `backend/db.php`:
+## AI blog generation (3 times a day)
 
-```php
-<?php
-$host = "localhost";
-$user = "your_username";
-$pass = "your_password";
-$db = "portfolio";
+Run manually:
 
-$conn = new mysqli($host, $user, $pass, $db);
-
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
-?>
-```
-
-3. Run database setup:
 ```bash
-php backend/db_setup.php
+cd backend_python
+python manage.py generate_ai_post
 ```
 
-4. Configure your web server to point to the `backend` directory
+### Optional environment variables
 
-## 🌐 Deployment
+- `OPENAI_API_KEY` – enables LLM-generated posts
+- `OPENAI_MODEL` – defaults to `gpt-4o-mini`
+- `AI_POST_AUTHOR` – author username (defaults to `admin`)
 
-### Backend (Django/Render)
-The backend is built with **Django** and deployed on **Render**.
+If `OPENAI_API_KEY` is not set, the command still creates a quality fallback post so scheduled posting continues to work.
 
-**Database Options:**
-- **Aiven PostgreSQL** (Recommended) - No expiration, free tier
-  - See [AIVEN_DATABASE_SETUP.md](./AIVEN_DATABASE_SETUP.md)
-- **Render PostgreSQL** - 90-day expiration, free tier
-  - See [RENDER_DATABASE_SETUP.md](./RENDER_DATABASE_SETUP.md)
+## Deploy on Render (Blueprint)
 
-**Deployment:**
-- Build command: `./backend_python/build.sh`
-- Start command: `gunicorn portfolio.wsgi:application`
-- Environment variables: `DATABASE_URL`, `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`
+1. Push this repository to GitHub.
+2. In Render, create a new **Blueprint** and select this repo.
+3. Render will create:
+   - `portfolio-backend` (Django web service)
+   - `portfolio-frontend` (static site)
+   - `portfolio-db` (PostgreSQL)
+   - `portfolio-ai-blog-cron` (cron job)
 
-### Frontend (Render)
-- Build command: `npm run build`
-- Publish directory: `dist`
+### Render notes
 
-## 📝 Environment Variables
+- Backend build command: `./build.sh` (installs deps, collects static, runs `setup`)
+- Backend start command: `gunicorn portfolio.wsgi:application --bind 0.0.0.0:$PORT`
+- Frontend build: `npm install && npm run build`
+- Frontend publish directory: `dist`
 
-### Frontend (.env)
+The included `render.yaml` sets:
+- `VITE_API_URL=https://portfolio-backend.onrender.com`
+- `CORS_ALLOWED_ORIGINS=https://portfolio-frontend.onrender.com`
+
+If Render assigns different service URLs/names, update those two env vars to match.
+
+### Cron schedule
+
+The cron job runs:
+
+```text
+0 8,13,20 * * *
 ```
-VITE_API_URL=https://your-backend-url.com
-```
 
-## 🔒 Security Features
+This means **3 times per day in UTC**. Change the schedule in `render.yaml` if you want a different timezone-aligned posting time.
 
-- Password hashing with bcrypt
-- SQL injection prevention
-- CORS configuration
-- Input validation and sanitization
+## Main API endpoints
 
-## 📄 API Documentation
+- `POST /auth/register`
+- `POST /auth/login`
+- `POST /auth/logout`
+- `GET/PATCH /auth/user`
+- `GET/POST /posts/`
+- `GET/PATCH/DELETE /posts/<id>/`
+- `POST /posts/like/`
+- `DELETE /posts/unlike/`
+- `GET /posts/check_like/`
+- `GET/POST /projects/`
+- `GET/POST /comments/`
+- `POST /contact/`
+- `POST /cron/generate-ai-post` (secret-protected manual trigger)
 
-See [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for detailed API endpoints.
+## Responsive design
 
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## 📧 Contact
-
-For questions or support, please use the contact form in the application.
-
-## 📜 License
-
-This project is open source and available under the MIT License.
+The frontend uses Bootstrap and responsive layout patterns (container/grid, responsive navbar, fluid images/cards). It is designed to work on mobile, tablet, and desktop screens.

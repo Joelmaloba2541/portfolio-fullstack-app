@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import axiosInstance from "../axiosConfig";
 import CommentList from "../components/CommentList";
@@ -116,7 +116,7 @@ export default function BlogPost() {
         setLikeCount(prev => Math.max(0, prev - 1));
         setLiked(false);
       } else {
-        await axiosInstance.post("/posts?action=like", { post_id: post.id, user_id: user.id });
+        await axiosInstance.post("/posts/like/", { post_id: post.id, user_id: user.id });
         setLikeCount(prev => prev + 1);
         setLiked(true);
       }
@@ -199,7 +199,7 @@ export default function BlogPost() {
             
             <div className="d-flex justify-content-between align-items-center mb-3">
               <p className="text-muted mb-0">
-                by {post.author_name || `User ${post.author_id}`} • {new Date(post.created_at).toLocaleDateString()}
+                by {post.author_name || `User ${post.author_id}`} â€¢ {new Date(post.created_at).toLocaleDateString()}
                 {post.category && <span className="badge bg-secondary ms-2">{post.category}</span>}
               </p>
               
@@ -303,3 +303,5 @@ export default function BlogPost() {
     </div>
   );
 }
+
+

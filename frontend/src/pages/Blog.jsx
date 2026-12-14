@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axiosInstance from "../axiosConfig";
 
@@ -95,7 +95,7 @@ export default function Blog() {
           p.id === postId ? { ...p, likes: Math.max(0, (p.likes || 0) - 1) } : p
         ));
       } else {
-        await axiosInstance.post("/posts?action=like", { post_id: postId, user_id: user.id });
+        await axiosInstance.post("/posts/like/", { post_id: postId, user_id: user.id });
         setLikedPosts(prev => new Set(prev).add(postId));
         setPosts(prevPosts => prevPosts.map(p => 
           p.id === postId ? { ...p, likes: (p.likes || 0) + 1 } : p
@@ -183,7 +183,7 @@ export default function Blog() {
               )}
               <h4>{post.title}</h4>
               <p className="text-muted">
-                by {post.author_name || `User ${post.author_id}`} • {new Date(post.created_at).toLocaleDateString()}
+                by {post.author_name || `User ${post.author_id}`} â€¢ {new Date(post.created_at).toLocaleDateString()}
                 {post.category && <span className="badge bg-secondary ms-2">{post.category}</span>}
               </p>
               <div className="mb-3">
@@ -219,3 +219,4 @@ export default function Blog() {
     </div>
   );
 }
+

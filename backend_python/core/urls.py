@@ -21,6 +21,9 @@ urlpatterns = [
     path('online_users', views.online_users_view, name='online-users'),
     path('menus', views.menu_view, name='menus'),
     path('database-info', views.database_info_view, name='database-info'),
+
+    # Cron/automation
+    path('cron/generate-ai-post', views.generate_ai_post_view, name='generate-ai-post'),
     
     # Router URLs
     path('', include(router.urls)),

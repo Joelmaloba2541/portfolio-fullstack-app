@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../axiosConfig";
 
@@ -12,7 +12,7 @@ function getUser() {
   }
 }
 
-export default function CommentForm({ postId, onCommentAdded }) {
+export default function CommentForm({ post: postId, onCommentAdded }) {
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,8 +38,8 @@ export default function CommentForm({ postId, onCommentAdded }) {
 
     try {
       await axiosInstance.post("/comments", { 
-        postId, 
-        user_id: user.id, 
+        post: postId, 
+        user: user.id, 
         comment: content.trim() 
       });
       
@@ -153,3 +153,4 @@ export default function CommentForm({ postId, onCommentAdded }) {
     </div>
   );
 }
+

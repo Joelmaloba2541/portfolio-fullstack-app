@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import axiosInstance from "../axiosConfig";
 
 function getUser() {
@@ -93,7 +93,7 @@ export default function AdminBlog() {
         category: form.category,
         tags: form.tags.split(",").map(t => t.trim()).filter(t => t),
         image: form.image,
-        author_id: user.id
+        author: user.id
       };
 
       if (editing) {
@@ -265,7 +265,7 @@ export default function AdminBlog() {
                     <div className="flex-grow-1">
                       <h6 className="mb-1">{post.title}</h6>
                       <small className="text-muted">
-                        by {post.author_name || `User ${post.author_id}`} • {new Date(post.created_at).toLocaleDateString()} • {post.likes || 0} likes
+                        by {post.author_name || `User ${post.author_id}`} â€¢ {new Date(post.created_at).toLocaleDateString()} â€¢ {post.likes || 0} likes
                       </small>
                       {post.category && <span className="badge bg-secondary ms-2">{post.category}</span>}
                     </div>
@@ -295,3 +295,5 @@ export default function AdminBlog() {
     </div>
   );
 }
+
+

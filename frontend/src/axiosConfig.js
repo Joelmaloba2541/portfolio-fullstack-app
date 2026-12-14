@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const apiBaseUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "https://portfolio-python1-app.onrender.com",
+  baseURL: apiBaseUrl,
   withCredentials: true, // Enable credentials for Django session auth
   headers: {
     'Content-Type': 'application/json',

@@ -5,6 +5,8 @@ from django.contrib.auth import login, logout
 from django.db.models import Count
 from django.utils import timezone
 from datetime import timedelta
+from django.core.management import call_command
+import os
 from .models import User, Post, Project, Comment, Like, Contact, OnlineUser, PostView, ActivityLog, Menu
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer,
@@ -412,6 +414,26 @@ def menu_view(request):
         }
         grouped.setdefault(menu.menu_type, []).append(data)
     return Response({'status': 'success', 'data': grouped})
+
+
+@api_view(['POST'])
+def generate_ai_post_view(request):
+    """Generate a blog post using the local AI generator command.
+
+    Protected by a shared secret so Render Cron (or other schedulers) can call it.
+    Set AI_POST_CRON_SECRET in the backend environment and send it as X-Cron-Secret.
+    """
+    secret = os.environ.get('AI_POST_CRON_SECRET')
+    provided = request.headers.get('X-Cron-Secret') or request.data.get('secret')
+    if not secret or provided != secret:
+        return Response({'status': 'error', 'message': 'Unauthorized'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    topic = request.data.get('topic')
+    try:
+        call_command('generate_ai_post', **({'topic': topic} if topic else {}))
+        return Response({'status': 'success', 'message': 'AI post generated'})
+    except Exception as e:
+        return Response({'status': 'error', 'message': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['GET'])
