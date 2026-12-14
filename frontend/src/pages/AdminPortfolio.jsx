@@ -45,7 +45,7 @@ export default function AdminPortfolio() {
     
     try {
       setLoading(true);
-      await axiosInstance.delete(`/projects?id=${id}`);
+      await axiosInstance.delete(`/projects/${id}/`);
       setError("");
       fetchProjects();
     } catch (err) {
@@ -71,7 +71,7 @@ export default function AdminPortfolio() {
       };
 
       if (editing) {
-        await axiosInstance.put(`/projects?id=${editing}`, projectData);
+        await axiosInstance.put(`/projects/${editing}/`, projectData);
       } else {
         await axiosInstance.post("/projects", projectData);
       }
@@ -273,4 +273,5 @@ export default function AdminPortfolio() {
     </div>
   );
 }
+
 

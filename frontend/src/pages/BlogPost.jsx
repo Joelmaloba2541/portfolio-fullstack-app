@@ -95,7 +95,7 @@ export default function BlogPost() {
 
   const checkUserLike = async () => {
     try {
-      const res = await axiosInstance.get(`/posts?action=check_like&post_id=${id}&user_id=${user.id}`);
+      const res = await axiosInstance.get(`/posts/check_like/?post_id=${id}&user_id=${user.id}`);
       setLiked(res.data.liked || false);
     } catch (err) {
       console.error("Error checking like status:", err);
@@ -112,7 +112,7 @@ export default function BlogPost() {
     
     try {
       if (liked) {
-        await axiosInstance.delete(`/posts?action=like&post_id=${post.id}&user_id=${user.id}`);
+        await axiosInstance.delete(`/posts/unlike/?post_id=${post.id}&user_id=${user.id}`);
         setLikeCount(prev => Math.max(0, prev - 1));
         setLiked(false);
       } else {
@@ -303,5 +303,6 @@ export default function BlogPost() {
     </div>
   );
 }
+
 
 
