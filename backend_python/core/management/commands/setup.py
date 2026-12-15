@@ -1,6 +1,8 @@
 ﻿import os
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.db.migrations.exceptions import InconsistentMigrationHistory
 from core.models import Post
 
 User = get_user_model()
@@ -9,10 +11,26 @@ User = get_user_model()
 class Command(BaseCommand):
     help = 'Setup database with migrations and create default admin user'
 
+    def _table_exists(self, table_name):
+        return table_name in connection.introspection.table_names()
+
     def handle(self, *args, **options):
         self.stdout.write('Running migrations...')
         from django.core.management import call_command
-        call_command('migrate')
+        try:
+            call_command('migrate')
+        except InconsistentMigrationHistory as e:
+            msg = str(e)
+            self.stdout.write(self.style.WARNING(f'Migration history inconsistency detected: {msg}'))
+            # Common on existing Render DBs: admin.0001 was applied before core.0001
+            # (custom user model). If core tables already exist, align history by faking
+            # core's initial migration; otherwise run a normal migrate retry.
+            if 'admin.0001_initial' in msg and 'core.0001_initial' in msg and self._table_exists('core_user'):
+                self.stdout.write(self.style.WARNING('Repairing by faking core.0001_initial (core tables already exist)...'))
+                call_command('migrate', 'core', '0001_initial', fake=True)
+                call_command('migrate')
+            else:
+                raise
 
         self.stdout.write('Ensuring superuser exists...')
         admin = User.objects.filter(username='admin').first()
