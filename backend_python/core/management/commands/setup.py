@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.exceptions import InconsistentMigrationHistory
+from django.db.utils import ProgrammingError
 from django.utils import timezone
 from core.models import Post
 
@@ -87,6 +88,18 @@ class Command(BaseCommand):
                         [app, name, now],
                     )
 
+            # If admin tables exist but admin migrations aren't recorded, mark them
+            # as applied so migrate does not try to recreate existing tables.
+            if 'django_admin_log' in tables and not admin1_applied:
+                self.stdout.write(self.style.WARNING(
+                    'Marking admin.0001_initial as applied (django_admin_log table exists).'
+                ))
+                cursor.execute(
+                    "INSERT INTO django_migrations (app, name, applied) VALUES (%s, %s, %s)",
+                    ['admin', '0001_initial', now],
+                )
+                admin1_applied = True
+
             # If core.0001 was marked applied but core tables are missing, unmark it
             # so migrate can create tables normally.
             if not self._table_exists('core_user') and core1_applied:
@@ -149,6 +162,19 @@ class Command(BaseCommand):
                 connection.ensure_connection()
                 self.stdout.write(self.style.WARNING('Retrying migrations after history repair...'))
                 call_command('migrate')
+        except ProgrammingError as e:
+            # Handle case where tables already exist but migrations are not recorded
+            # (e.g. Render persistent DB with out-of-sync migration history).
+            msg = str(e)
+            if 'already exists' in msg:
+                self.stdout.write(self.style.WARNING(f'Table already exists during migrate: {msg}'))
+                self.stdout.write(self.style.WARNING('Attempting repair and retry...'))
+                self._repair_migration_history(msg='admin.0001_initial core.0001_initial')
+                connection.close()
+                connection.ensure_connection()
+                call_command('migrate')
+            else:
+                raise
 
         self.stdout.write('Ensuring superuser exists...')
         admin = User.objects.filter(username='admin').first()
