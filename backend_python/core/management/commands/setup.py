@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.exceptions import InconsistentMigrationHistory
+from django.utils import timezone
 from core.models import Post
 
 User = get_user_model()
@@ -12,7 +13,88 @@ class Command(BaseCommand):
     help = 'Setup database with migrations and create default admin user'
 
     def _table_exists(self, table_name):
-        return table_name in connection.introspection.table_names()
+        tables = {t.lower() for t in connection.introspection.table_names()}
+        return table_name.lower() in tables
+
+    def _repair_migration_history(self, msg):
+        """Repair known inconsistent migration history states.
+
+        This is mainly for Render/Postgres databases where migrations were applied
+        out of order (common with a custom user model: admin.0001 before core.0001).
+        We fix the django_migrations records directly because migrate() itself
+        refuses to run while history is inconsistent.
+        """
+        if not self._table_exists('django_migrations'):
+            return False
+
+        tables = {t.lower() for t in connection.introspection.table_names()}
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, app, name, applied FROM django_migrations ORDER BY id"
+            )
+            rows = cursor.fetchall()
+
+        applied = {(app, name) for _, app, name, _ in rows}
+        id_by_key = {(app, name): row_id for row_id, app, name, _ in rows}
+        admin_rows = [(app, name) for _, app, name, _ in rows if app == 'admin']
+        core1_id = id_by_key.get(('core', '0001_initial'))
+        admin1_id = id_by_key.get(('admin', '0001_initial'))
+        core1_applied = ('core', '0001_initial') in applied
+        admin1_applied = ('admin', '0001_initial') in applied
+
+        is_admin_core_order_issue = (
+            ('admin.0001_initial' in msg and 'core.0001_initial' in msg)
+            or (admin1_applied and core1_applied and admin1_id is not None and core1_id is not None and admin1_id < core1_id)
+            or (admin1_applied and not core1_applied and 'core_user' in tables)
+        )
+        if not is_admin_core_order_issue:
+            return False
+
+        self.stdout.write(self.style.WARNING(
+            "Detected admin/core migration history mismatch "
+            f"(core_user={'core_user' in tables}, django_admin_log={'django_admin_log' in tables}, "
+            f"core.0001_applied={core1_applied}, admin.0001_applied={admin1_applied})."
+        ))
+
+        now = timezone.now()
+        with connection.cursor() as cursor:
+            # If core tables exist but core.0001 record is missing, mark it as applied.
+            if 'core_user' in tables and not core1_applied:
+                self.stdout.write(self.style.WARNING('Marking core.0001_initial as applied (core_user table exists).'))
+                cursor.execute(
+                    "INSERT INTO django_migrations (app, name, applied) VALUES (%s, %s, %s)",
+                    ['core', '0001_initial', now],
+                )
+                core1_applied = True
+
+            # Reorder admin migration records so they come after core.0001.
+            if admin_rows and (core1_applied or 'core_user' in tables):
+                self.stdout.write(self.style.WARNING('Reordering admin migration records after core.0001_initial...'))
+                cursor.execute("DELETE FROM django_migrations WHERE app = %s", ['admin'])
+                for app, name in admin_rows:
+                    cursor.execute(
+                        "INSERT INTO django_migrations (app, name, applied) VALUES (%s, %s, %s)",
+                        [app, name, now],
+                    )
+
+            # If core.0001 was marked applied but core tables are missing, unmark it
+            # so migrate can create tables normally.
+            if not self._table_exists('core_user') and core1_applied:
+                # re-check from DB after potential insert above
+                cursor.execute(
+                    "SELECT 1 FROM django_migrations WHERE app=%s AND name=%s",
+                    ['core', '0001_initial'],
+                )
+                if cursor.fetchone():
+                    self.stdout.write(self.style.WARNING(
+                        'core_user table missing but core.0001_initial is recorded; removing core.0001_initial record.'
+                    ))
+                    cursor.execute(
+                        "DELETE FROM django_migrations WHERE app = %s AND name = %s",
+                        ['core', '0001_initial'],
+                    )
+
+        return True
 
     def handle(self, *args, **options):
         self.stdout.write('Running migrations...')
@@ -22,15 +104,14 @@ class Command(BaseCommand):
         except InconsistentMigrationHistory as e:
             msg = str(e)
             self.stdout.write(self.style.WARNING(f'Migration history inconsistency detected: {msg}'))
-            # Common on existing Render DBs: admin.0001 was applied before core.0001
-            # (custom user model). If core tables already exist, align history by faking
-            # core's initial migration; otherwise run a normal migrate retry.
-            if 'admin.0001_initial' in msg and 'core.0001_initial' in msg and self._table_exists('core_user'):
-                self.stdout.write(self.style.WARNING('Repairing by faking core.0001_initial (core tables already exist)...'))
-                call_command('migrate', 'core', '0001_initial', fake=True)
-                call_command('migrate')
-            else:
+            fixed = self._repair_migration_history(msg)
+            if not fixed:
                 raise
+            # Ensure DB connection is clean after manual SQL on Postgres.
+            connection.close()
+            connection.ensure_connection()
+            self.stdout.write(self.style.WARNING('Retrying migrations after history repair...'))
+            call_command('migrate')
 
         self.stdout.write('Ensuring superuser exists...')
         admin = User.objects.filter(username='admin').first()
