@@ -15,10 +15,17 @@ export default function ContactFormComponent({ compact = false }) {
     e.preventDefault();
     setLoading(true);
     setStatus('');
-    
+
     try {
-      const response = await axiosInstance.post("/contact", formData);
-      
+      const payload = {
+        name: formData.name,
+        email: formData.email,
+        message: formData.subject
+          ? `Subject: ${formData.subject}\n\n${formData.message}`
+          : formData.message,
+      };
+      const response = await axiosInstance.post("/contact", payload);
+
       if (response.data.status === 'success') {
         setStatus("success");
         setFormData({
@@ -27,7 +34,7 @@ export default function ContactFormComponent({ compact = false }) {
           subject: '',
           message: ''
         });
-        
+
         // Auto-clear success message after 5 seconds
         setTimeout(() => setStatus(''), 5000);
       } else {
